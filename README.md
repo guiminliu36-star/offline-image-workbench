@@ -1,6 +1,6 @@
 # 像素工坊
 
-一个离线优先的图片与文档工作台。图片压缩工作台位于 `index.html`；文档转换页为 `documents.html`。GitHub Actions 使用 `npm ci` 构建并部署静态文件，PDF.js、OCR 引擎和中英文识别模型都随站点提供，不依赖在线 CDN。
+一个离线优先的图片与文档工作台。打开 `index.html` 后可在图片压缩和文档转换工作区间切换，不需要离开主页面；文档工作区也可通过 `documents.html` 独立访问。GitHub Actions 使用 `npm ci` 构建并部署静态文件，PDF.js、OCR 引擎和中英文识别模型都随站点提供，不依赖在线 CDN。
 
 ## 发布
 
