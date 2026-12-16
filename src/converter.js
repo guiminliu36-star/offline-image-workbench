@@ -1,6 +1,18 @@
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import mammoth from "mammoth/mammoth.browser";
-import { Document, ImageRun, Packer, Paragraph, TextRun, AlignmentType, SectionType } from "docx";
+import {
+  Document,
+  HorizontalPositionRelativeFrom,
+  ImageRun,
+  Packer,
+  Paragraph,
+  SectionType,
+  TextRun,
+  Textbox,
+  VerticalPositionRelativeFrom,
+  TextWrappingType,
+  AlignmentType
+} from "docx";
 import JSZip from "jszip";
 import { createWorker } from "tesseract.js";
 import { jsPDF } from "jspdf";
@@ -202,6 +214,29 @@ async function extractPageText(page) {
   return groupPdfText(content.items);
 }
 
+async function extractPositionedText(page) {
+  const viewport = page.getViewport({ scale: 1 });
+  const content = await page.getTextContent();
+  return content.items.flatMap(item => {
+    if (!item.str?.trim() || !item.width) return [];
+    const matrix = pdfjs.Util.transform(viewport.transform, item.transform);
+    const fontSize = Math.max(4, Math.hypot(matrix[2], matrix[3]));
+    const angle = Math.atan2(matrix[1], matrix[0]) * 180 / Math.PI;
+    const x = matrix[4];
+    const y = matrix[5];
+    const height = fontSize * 1.3;
+    return [{
+      text: item.str.trim(),
+      x,
+      y: y - fontSize * 0.8,
+      width: Math.max(item.width, fontSize * 0.35),
+      height,
+      fontSize,
+      angle
+    }];
+  });
+}
+
 async function createOcrWorker() {
   const options = {
     workerPath: new URL("./tesseract-worker.min.js", import.meta.url).href,
@@ -220,11 +255,30 @@ async function createOcrWorker() {
   return createWorker("chi_sim+eng", 1, options);
 }
 
-async function recognizePage(pdf, pageNumber, worker) {
+async function recognizePage(pdf, pageNumber, worker, includePositions = false) {
   const { canvas, page } = await renderPage(pdf, pageNumber, 2);
   try {
-    const result = await worker.recognize(canvas);
-    return result.data.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const result = await worker.recognize(canvas, {}, includePositions ? { blocks: true } : undefined);
+    if (!includePositions) return result.data.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const renderScale = canvas.width / page.getViewport({ scale: 1 }).width;
+    const lines = [];
+    for (const block of result.data.blocks || []) {
+      for (const paragraph of block.paragraphs || []) {
+        for (const line of paragraph.lines || []) {
+          if (!line.text.trim()) continue;
+          lines.push({
+            text: line.text.trim(),
+            x: line.bbox.x0 / renderScale,
+            y: line.bbox.y0 / renderScale,
+            width: Math.max(1, (line.bbox.x1 - line.bbox.x0) / renderScale),
+            height: Math.max(4, (line.bbox.y1 - line.bbox.y0) / renderScale),
+            fontSize: Math.max(4, (line.bbox.y1 - line.bbox.y0) / renderScale),
+            angle: 0
+          });
+        }
+      }
+    }
+    return lines;
   } finally {
     page.cleanup();
     canvas.width = 0;
@@ -235,36 +289,98 @@ async function recognizePage(pdf, pageNumber, worker) {
 async function pdfToDocx(file) {
   const { pdf, destroy } = await loadPdf(file);
   const visual = $("wordMode").value === "visual";
+  const hybrid = $("wordMode").value === "hybrid";
   const doOcr = !visual && $("useOcr").checked;
   const paragraphs = [];
   const visualSections = [];
+  const hybridSections = [];
   let ocrWorker = null;
   let extractedPages = 0;
   let ocrPages = 0;
+  let editableLines = 0;
 
   try {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       setStatus(`正在处理 PDF 第 ${pageNumber}/${pdf.numPages} 页…`);
-      if (visual) {
+      if (visual || hybrid) {
         const { canvas, page: renderedPage } = await renderPage(pdf, pageNumber, 2);
         const image = new Uint8Array(await (await canvasToBlob(canvas, "image/png")).arrayBuffer());
-        visualSections.push({
+        const page = await pdf.getPage(pageNumber);
+        const pageViewport = page.getViewport({ scale: 1 });
+        const pageImage = new ImageRun({
+          data: image,
+          transformation: {
+            width: Math.round(pageViewport.width * 4 / 3),
+            height: Math.round(pageViewport.height * 4 / 3)
+          },
+          ...(hybrid ? {
+            floating: {
+              behindDocument: true,
+              allowOverlap: true,
+              horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
+              verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 },
+              wrap: { type: TextWrappingType.NONE },
+              zIndex: 0
+            }
+          } : {})
+        });
+        let positionedLines = [];
+        if (hybrid) {
+          const extracted = await extractPositionedText(page);
+          const validText = !needsOcr(extracted.map(line => line.text));
+          if (validText) {
+            positionedLines = extracted;
+            extractedPages++;
+          } else if (doOcr) {
+            if (!ocrWorker) ocrWorker = await createOcrWorker();
+            positionedLines = await recognizePage(pdf, pageNumber, ocrWorker, true);
+            if (positionedLines.length) ocrPages++;
+          } else {
+            positionedLines = extracted;
+          }
+          editableLines += positionedLines.length;
+        }
+        const section = {
           properties: {
             type: SectionType.NEXT_PAGE,
             page: {
-              size: { width: canvas.width * 10, height: canvas.height * 10 },
+              size: { width: Math.round(pageViewport.width * 20), height: Math.round(pageViewport.height * 20) },
               margin: { top: 0, right: 0, bottom: 0, left: 0 }
             }
           },
           children: [new Paragraph({
-            alignment: AlignmentType.CENTER,
             spacing: { before: 0, after: 0 },
-            children: [new ImageRun({
-              data: image,
-              transformation: { width: Math.round(canvas.width * 2 / 3), height: Math.round(canvas.height * 2 / 3) }
-            })]
+            children: hybrid
+              ? [
+                  pageImage,
+                  ...positionedLines.map(line => new Textbox({
+                    style: {
+                      position: "absolute",
+                      positionHorizontalRelative: "page",
+                      positionVerticalRelative: "page",
+                      left: `${line.x}pt`,
+                      top: `${line.y}pt`,
+                      width: `${line.width}pt`,
+                      height: `${line.height}pt`,
+                      rotation: line.angle,
+                      wrapStyle: "none"
+                    },
+                    children: [new Paragraph({
+                      spacing: { before: 0, after: 0, line: 240 },
+                      children: [new TextRun({
+                        text: line.text,
+                        font: { ascii: "Arial", hAnsi: "Arial", eastAsia: "Microsoft YaHei" },
+                        size: Math.max(8, Math.min(72, Math.round(line.fontSize * 2))),
+                        color: "111111"
+                      })]
+                    })]
+                  }))
+                ]
+              : [pageImage]
           })]
-        });
+        };
+        (hybrid ? hybridSections : visualSections).push(section);
+        page.cleanup();
         renderedPage.cleanup();
         canvas.width = 0;
         canvas.height = 0;
@@ -299,21 +415,37 @@ async function pdfToDocx(file) {
     }
   }
 
-  if (!visual && paragraphs.length === 0) {
+  if (!visual && !hybrid && paragraphs.length === 0) {
     throw new Error("没有检测到可转换的文字。请尝试页面保真模式，或确认扫描件可辨认。");
   }
+  if (hybrid && editableLines === 0) {
+    throw new Error("未能从 PDF 提取或识别到文字。可关闭 OCR 或选择页面保真模式。");
+  }
   const doc = new Document({
-    sections: visual
-      ? visualSections
+    sections: visual || hybrid
+      ? (hybrid ? hybridSections : visualSections)
       : [{
           properties: { page: { margin: { top: 720, right: 720, bottom: 720, left: 720 } } },
           children: paragraphs.length ? paragraphs : [new Paragraph("")]
         }]
   });
-  const blob = await Packer.toBlob(doc);
-  download(blob, `${fileBaseName(file.name)}${visual ? "-visual" : "-editable"}.docx`);
+  let blob = await Packer.toBlob(doc);
+  if (hybrid) {
+    const archive = await JSZip.loadAsync(blob);
+    const documentXml = await archive.file("word/document.xml").async("string");
+    archive.file(
+      "word/document.xml",
+      documentXml
+        .replace(/(<v:shape\b[^>]*>)(<v:textbox\b)/g, '$1<v:fill color="#FFFFFF"/><v:stroke opacity="0"/><v:textbox')
+        .replace(/<v:textbox([^>]*)>/g, '<v:textbox$1 inset="0,0,0,0">')
+    );
+    blob = await archive.generateAsync({ type: "blob" });
+  }
+  download(blob, `${fileBaseName(file.name)}${hybrid ? "-page-editable" : visual ? "-visual" : "-editable"}.docx`);
   setStatus(visual
     ? `完成：${pdf.numPages} 页已嵌入 Word 图片，版面外观保留。页面文字不可直接编辑。`
+    : hybrid
+      ? `完成：保留 ${pdf.numPages} 页原页面；${extractedPages} 页提取文字，${ocrPages} 页由 OCR 识别，共 ${editableLines} 个可编辑文字框。图片留作底图，修改后的文字层可直接编辑。${ocrPages ? "请校对 OCR 位置和识别结果。" : ""}`
     : `完成：${pdf.numPages} 页；${extractedPages} 页提取到可编辑文字，${ocrPages} 页由 OCR 识别。${ocrPages ? "请校对 OCR 结果。" : ""}`);
 }
 
