@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="无需上传图片，在浏览器本地批量压缩、比较并打包图片。">
+  <title>像素工坊 · 离线图片压缩</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--line:#25314a;--muted:#91a0b9;--text:#eef3ff;--cyan:#6ee7d2;--blue:#8ca9ff;--red:#ff8e9b}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d2b4a 0,transparent 58%),var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.42;cursor:not-allowed}.shell{max-width:1180px;margin:auto;padding:30px 24px 60px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:42px}.brand{display:flex;gap:12px;align-items:center;font-weight:750;letter-spacing:.02em}.mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(140deg,#7cf1cf,#6c8cff);display:grid;place-items:center;color:#0b1423;font-size:21px}.offline{color:#b4c1d9;font-size:13px;border:1px solid var(--line);border-radius:99px;padding:7px 12px}.offline i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cyan);margin-right:7px}.hero{max-width:760px;margin:0 auto 30px;text-align:center}.eyebrow{color:var(--cyan);font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}.hero h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.055em;line-height:1.04;margin:12px 0}.hero p{color:#a7b4cb;margin:12px auto 0;max-width:620px}.workspace{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}.panel{background:linear-gradient(155deg,rgba(20,29,49,.97),rgba(15,22,39,.97));border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 60px #0002}.controls{padding:20px;position:sticky;top:14px}.section-title{font-size:13px;font-weight:700;margin:0 0 14px;color:#cdd8ed}.drop{min-height:145px;border:1px dashed #51617d;border-radius:13px;display:grid;place-items:center;text-align:center;padding:18px;transition:.18s;background:#10182a}.drop.over{border-color:var(--cyan);background:#102524}.drop strong{display:block;font-size:14px}.drop small{display:block;color:var(--muted);margin-top:5px}.pick{margin-top:12px;background:#d7fff5;color:#09221e;border:0;border-radius:9px;padding:9px 14px;font-weight:750}.settings{display:grid;gap:14px;margin-top:20px}.field label{display:flex;justify-content:space-between;align-items:center;color:#b9c5d9;font-size:13px;margin-bottom:6px}.field small{color:var(--muted);font-size:11px}.field select,.field input[type=number]{width:100%;background:#0d1424;border:1px solid #2c3850;border-radius:9px;color:var(--text);padding:9px 10px}.field input[type=range]{width:100%;accent-color:var(--cyan)}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.toggle{display:flex;gap:9px;align-items:center;color:#bdc9dc;font-size:13px}.toggle input{accent-color:var(--cyan)}.primary,.secondary{width:100%;border:0;border-radius:10px;padding:11px 14px;font-weight:750}.primary{background:linear-gradient(100deg,#74e9cf,#9dffd8);color:#08231e;margin-top:3px}.secondary{background:#1d2940;color:#d7e2f5;border:1px solid #35435d}.hint{font-size:11px;color:#8291aa;margin:12px 0 0}.right{min-width:0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 12px}.toolbar h2{font-size:16px;margin:0}.actions{display:flex;gap:8px}.actions button{width:auto;padding:8px 12px;font-size:12px}.empty{min-height:360px;display:grid;place-items:center;text-align:center;color:#90a0b9;padding:30px}.empty .symbol{font-size:38px;opacity:.6}.empty strong{display:block;color:#cad5e8;margin:8px 0 2px}.results{display:grid;gap:12px}.card{padding:13px;display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:13px;align-items:center}.thumb{width:88px;height:78px;border-radius:9px;object-fit:cover;background:#0b1020}.meta{min-width:0}.name{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sub{color:var(--muted);font-size:11px;margin-top:3px}.stats{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:7px;font-size:11px}.pill{border-radius:99px;padding:2px 7px;background:#172b30;color:#83ebd2}.pill.bad{background:#33242c;color:#ffabb2}.card-buttons{display:grid;gap:6px}.mini{background:#202b42;color:#dfe8f9;border:1px solid #34425d;border-radius:7px;padding:6px 9px;font-size:11px}.error{color:var(--red)}.progress{height:3px;background:#202b41;border-radius:4px;overflow:hidden;margin-top:12px;display:none}.progress span{height:100%;display:block;width:0;background:var(--cyan);transition:width .2s}.privacy{margin:24px auto 0;max-width:680px;text-align:center;color:#8291aa;font-size:12px}.privacy b{color:#bdc9dc}.compare{position:fixed;inset:0;background:#030711dd;z-index:5;display:none;place-items:center;padding:20px}.compare.open{display:grid}.compare-box{width:min(900px,100%);background:#111a2c;border:1px solid #34415b;border-radius:16px;padding:16px}.compare-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.compare-head button{background:#253149;color:white;border:0;border-radius:7px;padding:6px 10px}.stage{position:relative;width:100%;height:min(68vh,620px);background:#0a1020;overflow:hidden;border-radius:10px;display:grid;place-items:center}.stage img{position:absolute;max-width:100%;max-height:100%;object-fit:contain;inset:0;margin:auto}.stage .after{clip-path:inset(0 0 0 50%)}.stage input{position:absolute;inset:auto 10% 12px;width:80%;z-index:2;accent-color:var(--cyan)}.labels{display:flex;justify-content:space-between;color:#cbd6e7;font-size:12px;padding:8px 3px 0}.foot{font-size:11px;color:#70809b;text-align:center;margin-top:30px}
+    @media(max-width:850px){.workspace{grid-template-columns:1fr}.controls{position:static}.settings{grid-template-columns:1fr 1fr}.drop{min-height:125px}}@media(max-width:540px){.shell{padding:18px 13px 40px}.top{margin-bottom:28px}.hero{margin-bottom:23px}.settings{grid-template-columns:1fr}.card{grid-template-columns:65px minmax(0,1fr) auto;gap:9px;padding:10px}.thumb{width:65px;height:65px}.actions button{font-size:11px;padding:7px 8px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><div class="mark">◈</div><span>像素工坊</span></div>
+      <div class="offline"><i></i><span id="connection">离线就绪</span></div>
+    </header>
+    <section class="hero">
+      <div class="eyebrow">PRIVATE BY DESIGN · 100% LOCAL</div>
+      <h1>图片轻一点，<br>创意不打折。</h1>
+      <p>批量压缩、精准控制体积、PNG-8 索引色、前后对比与 ZIP 打包。图片只在你的设备上处理，不会上传。</p>
+    </section>
+    <section class="workspace">
+      <aside class="panel controls">
+        <h2 class="section-title">添加图片</h2>
+        <div class="drop" id="drop">
+          <div><strong>拖放图片到这里</strong><small>支持 JPG、PNG、WebP · 可多选</small><button class="pick" id="pick">选择图片</button></div>
+        </div>
+        <input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+        <div class="settings">
+          <div class="field"><label for="format">输出格式</label><select id="format"><option value="image/webp">WebP · 体积更小</option><option value="image/jpeg">JPEG · 兼容性好</option><option value="image/png8">PNG-8 · 索引色</option></select></div>
+          <div class="field" id="qualityBox"><label for="quality">压缩质量 <span id="qualityValue">78%</span></label><input id="quality" type="range" min="10" max="100" value="78"></div>
+          <div class="field" id="colorsBox" hidden><label for="colors">PNG-8 调色板 <span id="colorsValue">128 色</span></label><input id="colors" type="range" min="2" max="256" value="128"></div>
+          <label class="toggle"><input id="targetMode" type="checkbox">按目标体积压缩</label>
+          <div class="field" id="targetBox" hidden><label for="target">每张目标体积 <small>KB</small></label><input id="target" type="number" min="1" max="100000" value="200"></div>
+          <button class="primary" id="run" disabled>开始压缩</button>
+        </div>
+        <div class="progress" id="progress"><span id="bar"></span></div>
+        <p class="hint">目标体积是尽量接近的上限；复杂图片和透明图像的结果会有所不同。</p>
+      </aside>
+      <section class="right">
+        <div class="toolbar"><h2>压缩结果 <span id="count" style="color:#8190aa;font-weight:500"></span></h2><div class="actions"><button class="secondary" id="zip" disabled>打包 ZIP</button><button class="secondary" id="clear" disabled>清空</button></div></div>
+        <div class="panel empty" id="empty"><div><div class="symbol">▧</div><strong>工作台已准备好</strong>添加图片开始压缩，文件不会离开你的设备。</div></div>
+        <div class="results" id="results"></div>
+      </section>
+    </section>
+    <p class="privacy"><b>本地处理 · 无需注册 · 永不上传</b><br>首次打开后可离线使用，支持批量图片。</p>
+    <div class="foot">像素工坊 · 让每个字节都恰到好处</div>
+  </main>
+  <div class="compare" id="compare"><div class="compare-box"><div class="compare-head"><strong id="compareTitle">前后对比</strong><button id="closeCompare">关闭</button></div><div class="stage"><img id="beforeImg" alt="压缩前"><img class="after" id="afterImg" alt="压缩后"><input id="split" type="range" min="0" max="100" value="50" aria-label="调整对比位置"></div><div class="labels"><span>原图</span><span>压缩后 · 拖动滑块对比</span></div></div></div>
+  <script>
+  (() => {
+    "use strict";
+    const $ = id => document.getElementById(id);
+    const state = {items:[],busy:false};
+    const fmt = n => n < 1024 ? `${n} B` : n < 1024*1024 ? `${(n/1024).toFixed(1)} KB` : `${(n/1048576).toFixed(2)} MB`;
+    const safeName = s => s.replace(/[\\/:*?"<>|]+/g,"_");
+    const outputMime = () => $("format").value === "image/png8" ? "image/png" : $("format").value;
+    const outputExt = mime => mime === "image/jpeg" ? "jpg" : mime === "image/webp" ? "webp" : "png";
+    function updateView(){
+      $("empty").hidden = state.items.length > 0;
+      $("results").replaceChildren();
+      state.items.forEach((item,index) => {
+        const card = document.createElement("article"); card.className="panel card";
+        const image = document.createElement("img"); image.className="thumb"; image.src=item.resultUrl || item.sourceUrl; image.alt="";
+        const meta=document.createElement("div");meta.className="meta";
+        const name=document.createElement("div");name.className="name";name.textContent=item.file.name;
+        const sub=document.createElement("div");sub.className="sub";sub.textContent=item.error || (item.result ? `${item.width} × ${item.height} · ${item.result.type.replace("image/","").toUpperCase()}` : fmt(item.file.size));
+        if(item.error)sub.classList.add("error");
+        const stats=document.createElement("div");stats.className="stats";
+        if(item.result){const ratio=Math.round((1-item.result.size/item.file.size)*100);stats.innerHTML=`<span>${fmt(item.file.size)} → ${fmt(item.result.size)}</span><span class="pill ${ratio<0?"bad":""}">${ratio>=0?`-${ratio}%`:`+${Math.abs(ratio)}%`}</span>`;}
+        else stats.textContent="等待压缩";
+        meta.append(name,sub,stats);
+        const buttons=document.createElement("div");buttons.className="card-buttons";
+        if(item.result){const download=document.createElement("button");download.className="mini";download.textContent="下载";download.onclick=()=>downloadBlob(item.result,`${safeName(item.file.name.replace(/\.[^.]+$/,""))}.${outputExt(item.result.type)}`);buttons.append(download);
+          const compare=document.createElement("button");compare.className="mini";compare.textContent="对比";compare.onclick=()=>openCompare(item);buttons.append(compare);}
+        card.append(image,meta,buttons);$("results").append(card);
+      });
+      $("count").textContent=state.items.length?`· ${state.items.length} 张`:"";
+      $("run").disabled=!state.items.length || state.busy;
+      $("zip").disabled=!state.items.some(x=>x.result) || state.busy;
+      $("clear").disabled=!state.items.length || state.busy;
+    }
+    function downloadBlob(blob,name){const a=document.createElement("a");const url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+    function addFiles(files){for(const file of files){if(!file.type.startsWith("image/"))continue;state.items.push({file,sourceUrl:URL.createObjectURL(file),result:null,resultUrl:null,error:null});}updateView();}
+    $("pick").onclick=()=>$("files").click();$("files").onchange=e=>{addFiles([...e.target.files]);e.target.value="";};
+    const drop=$("drop");drop.ondragover=e=>{e.preventDefault();drop.classList.add("over");};drop.ondragleave=()=>drop.classList.remove("over");drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");addFiles([...e.dataTransfer.files]);};
+    $("quality").oninput=()=>$("qualityValue").textContent=`${$("quality").value}%`;
+    $("colors").oninput=()=>$("colorsValue").textContent=`${$("colors").value} 色`;
+    $("format").onchange=()=>{const png=$("format").value==="image/png8";$("qualityBox").hidden=png;$("colorsBox").hidden=!png;};
+    $("targetMode").onchange=()=>{$("targetBox").hidden=!$("targetMode").checked;};
+    $("clear").onclick=()=>{state.items.forEach(x=>{URL.revokeObjectURL(x.sourceUrl);if(x.resultUrl)URL.revokeObjectURL(x.resultUrl);});state.items=[];updateView();};
+    $("run").onclick=compressAll;
+    function loadImage(file){return new Promise((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(file);image.onload=()=>{URL.revokeObjectURL(url);resolve(image);};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("无法读取此图片"));};image.src=url;});}
+    function canvasBlob(canvas,type,quality){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error(`浏览器不支持 ${type} 编码`)),type,quality));}
+    async function compressAll(){
+      if(state.busy)return;state.busy=true;updateView();$("progress").style.display="block";$("bar").style.width="0%";
+      try{
+        for(let i=0;i<state.items.length;i++){
+          const item=state.items[i];item.error=null;
+          try{
+            const image=await loadImage(item.file),canvas=document.createElement("canvas");
+            canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext("2d",{willReadFrequently:true}).drawImage(image,0,0);
+            item.width=canvas.width;item.height=canvas.height;
+            const target=$("targetMode").checked?Math.max(1024,Number($("target").value||200)*1024):0;
+            let result;
+            if($("format").value==="image/png8"){
+              const max=Number($("colors").value);
+              if(target){
+                let low=2,high=max,best=null,smallest=null;
+                for(let j=0;j<8&&low<=high;j++){const colors=Math.floor((low+high)/2);const blob=await encodePng8(canvas,colors);smallest=blob;if(blob.size<=target){best=blob;low=colors+1;}else high=colors-1;}
+                result=best||smallest;
+              }else result=await encodePng8(canvas,max);
+            }else if(target){
+              let low=.1,high=1,best=null,smallest=null;
+              for(let j=0;j<9;j++){const q=(low+high)/2;const blob=await canvasBlob(canvas,outputMime(),q);smallest=blob;if(blob.size<=target){best=blob;low=q;}else high=q;}
+              result=best||smallest;
+            }else result=await canvasBlob(canvas,outputMime(),Number($("quality").value)/100);
+            item.result=result;if(item.resultUrl)URL.revokeObjectURL(item.resultUrl);item.resultUrl=URL.createObjectURL(result);
+          }catch(error){item.error=error.message||"压缩失败";}
+          $("bar").style.width=`${Math.round((i+1)/state.items.length*100)}%`;updateView();
+        }
+      }finally{state.busy=false;updateView();setTimeout(()=>$("progress").style.display="none",600);}
+    }
+    const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+    function crc32(data){let c=0xffffffff;for(const b of data)c=crcTable[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0;}
+    function u32(n){return new Uint8Array([(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]);}
+    function join(parts){const size=parts.reduce((s,p)=>s+p.length,0),out=new Uint8Array(size);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}return out;}
+    function pngChunk(type,data){const name=new TextEncoder().encode(type);return join([u32(data.length),name,data,u32(crc32(join([name,data])))]);}
+    async function encodePng8(canvas,maxColors){
+      const {data,width,height}=canvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,canvas.width,canvas.height);
+      const hist=new Uint32Array(32768),rs=new Float64Array(32768),gs=new Float64Array(32768),bs=new Float64Array(32768);let transparent=false;
+      for(let i=0;i<data.length;i+=4){if(data[i+3]<128){transparent=true;continue;}const key=(data[i]>>3)<<10|(data[i+1]>>3)<<5|(data[i+2]>>3);hist[key]++;rs[key]+=data[i];gs[key]+=data[i+1];bs[key]+=data[i+2];}
+      const colors=[];for(let k=0;k<32768;k++)if(hist[k])colors.push({k,n:hist[k],r:rs[k]/hist[k],g:gs[k]/hist[k],b:bs[k]/hist[k]});
+      const limit=Math.max(1,maxColors-(transparent?1:0));let boxes=[colors];
+      while(boxes.length<limit){let bi=-1,bscore=-1,channel="r";for(let i=0;i<boxes.length;i++){const box=boxes[i];if(box.length<2)continue;for(const c of ["r","g","b"]){let mn=255,mx=0;for(const x of box){mn=Math.min(mn,x[c]);mx=Math.max(mx,x[c]);}const score=(mx-mn)*box.reduce((s,x)=>s+x.n,0);if(score>bscore){bscore=score;bi=i;channel=c;}}}if(bi<0)break;const box=boxes.splice(bi,1)[0].sort((a,b)=>a[channel]-b[channel]);let half=box.reduce((s,x)=>s+x.n,0)/2,total=0,cut=1;for(;cut<box.length;cut++){total+=box[cut-1].n;if(total>=half)break;}boxes.splice(bi,0,box.slice(0,cut),box.slice(cut));}
+      const palette=[];if(transparent)palette.push([0,0,0,0]);for(const box of boxes){let n=0,r=0,g=0,b=0;for(const x of box){n+=x.n;r+=x.r*x.n;g+=x.g*x.n;b+=x.b*x.n;}if(n)palette.push([Math.round(r/n),Math.round(g/n),Math.round(b/n),255]);}
+      const bits=palette.length<=2?1:palette.length<=4?2:palette.length<=16?4:8,lookup=new Uint8Array(32768);
+      for(const color of colors){let best=transparent?1:0,dist=Infinity;for(let p=transparent?1:0;p<palette.length;p++){const q=palette[p],d=(color.r-q[0])**2+(color.g-q[1])**2+(color.b-q[2])**2;if(d<dist){dist=d;best=p;}}lookup[color.k]=best;}
+      const stride=Math.ceil(width*bits/8),raw=new Uint8Array((stride+1)*height);
+      for(let y=0;y<height;y++){const base=y*(stride+1);raw[base]=0;for(let x=0;x<width;x++){const i=(y*width+x)*4,index=data[i+3]<128?0:lookup[(data[i]>>3)<<10|(data[i+1]>>3)<<5|(data[i+2]>>3)],bit=x*bits,offset=base+1+(bit>>3),shift=8-bits-(bit&7);raw[offset]|=index<<shift;}}
+      const compressed=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+      const ihdr=join([u32(width),u32(height),new Uint8Array([bits,3,0,0,0])]),plte=new Uint8Array(palette.length*3);
+      palette.forEach((c,i)=>plte.set(c.slice(0,3),i*3));
+      const chunks=[new Uint8Array([137,80,78,71,13,10,26,10]),pngChunk("IHDR",ihdr),pngChunk("PLTE",plte)];
+      if(transparent){const alpha=new Uint8Array(palette.map(c=>c[3]));chunks.push(pngChunk("tRNS",alpha));}
+      chunks.push(pngChunk("IDAT",compressed),pngChunk("IEND",new Uint8Array()));
+      return new Blob(chunks,{type:"image/png"});
+    }
+    function openCompare(item){$("compareTitle").textContent=item.file.name;$("beforeImg").src=item.sourceUrl;$("afterImg").src=item.resultUrl;$("afterImg").style.clipPath="inset(0 0 0 50%)";$("compare").classList.add("open");}
+    $("split").oninput=()=>{$("afterImg").style.clipPath=`inset(0 0 0 ${$("split").value}%)`;};
+    $("closeCompare").onclick=()=>$("compare").classList.remove("open");
+    $("compare").onclick=e=>{if(e.target===$("compare"))$("compare").classList.remove("open");};
+    async function makeZip(files){
+      const local=[],central=[];let offset=0;const encoder=new TextEncoder();
+      for(const entry of files){const name=encoder.encode(entry.name),data=new Uint8Array(await entry.blob.arrayBuffer()),crc=crc32(data),head=new Uint8Array(30);
+        const v=new DataView(head.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(8,0,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,name.length,true);
+        local.push(head,name,data);const ch=new Uint8Array(46),d=new DataView(ch.buffer);d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x800,true);d.setUint32(16,crc,true);d.setUint32(20,data.length,true);d.setUint32(24,data.length,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);central.push(ch,name);offset+=head.length+name.length+data.length;
+      }
+      const centralData=join(central),end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,files.length,true);v.setUint16(10,files.length,true);v.setUint32(12,centralData.length,true);v.setUint32(16,offset,true);
+      return new Blob([...local,centralData,end],{type:"application/zip"});
+    }
+    $("zip").onclick=async()=>{const files=state.items.filter(x=>x.result).map(x=>({name:`${safeName(x.file.name.replace(/\.[^.]+$/,""))}.${outputExt(x.result.type)}`,blob:x.result}));if(files.length)downloadBlob(await makeZip(files),"pixel-workshop.zip");};
+    $("connection").textContent=navigator.onLine?"离线就绪":"当前离线";
+    addEventListener("online",()=>$("connection").textContent="离线就绪");addEventListener("offline",()=>$("connection").textContent="当前离线");
+    if("serviceWorker"in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("离线缓存暂不可用",error));
+    updateView();
+  })();
+  </script>
+</body>
+</html>
