@@ -4,7 +4,7 @@
 
 ## 发布
 
-将仓库发布到 GitHub Pages（`main` 分支根目录）。首次在线打开后，浏览器会缓存工作台；之后可断网继续使用。图片压缩和 ZIP 打包均在浏览器本地完成。
+仓库自带 GitHub Actions 发布流程。若 Pages 尚未启用，请在仓库的 **Settings → Pages → Build and deployment** 中将 Source 设为 **GitHub Actions**；之后推送到 `main` 会自动部署。站点地址为 `https://guiminliu36-star.github.io/offline-image-workbench/`。首次在线打开后，浏览器会缓存工作台；之后可断网继续使用。图片压缩和 ZIP 打包均在浏览器本地完成。
 
 ## 功能
 
