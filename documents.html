@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111827">
+  <link rel="icon" href="data:,">
   <title>文档转换 · 像素工坊</title>
   <style>
     :root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--line:#25314a;--muted:#91a0b9;--text:#eef3ff;--cyan:#6ee7d2}
@@ -24,12 +25,12 @@
       <div class="options" id="options">
         <label id="formatOption">图片格式 <select id="imageFormat"><option value="image/png">PNG · 无损</option><option value="image/jpeg">JPEG · 较小</option></select></label>
         <label id="qualityOption" hidden>JPEG 质量 <select id="imageQuality"><option value=".9">高</option><option value=".75">标准</option></select></label>
-        <label id="wordModeOption" hidden>Word 模式 <select id="wordMode"><option value="visual">页面保真（图片嵌页）</option><option value="editable">可编辑文字（OCR/提取）</option></select></label>
-        <label id="ocrOption" hidden><input id="useOcr" type="checkbox" checked>无可提取文字时运行离线中英 OCR</label>
+        <label id="wordModeOption" hidden>Word 模式 <select id="wordMode"><option value="editable">可编辑文字（提取/OCR）</option><option value="visual">页面保真（图片嵌页）</option></select></label>
+        <label id="ocrOption" hidden><input id="useOcr" type="checkbox" checked>自动 OCR 无法正常识别的页面</label>
         <label id="pdfQualityOption" hidden>PDF 图片分辨率 <select id="pdfQuality"><option value="2">标准</option><option value="2.5">较高（文件更大）</option></select></label>
         <button id="convert" class="btn" disabled>开始转换</button>
       </div>
-      <p class="note">页面保真模式将 PDF 每页以清晰图片嵌入 Word，外观保留但页面内文字不可直接编辑。可编辑模式提取 PDF 文本；扫描页会用本地 OCR 尝试识别。Word→PDF 会尽量保留文字、段落及常见表格格式，复杂排版可能变化。</p>
+      <p class="note">PDF→Word 默认输出可编辑文字；检测到扫描页或疑似乱码时会尝试本地 OCR，结果请校对。页面保真模式将每页作为图片嵌入 Word。为确保中文显示正确，Word→PDF 会逐页渲染为图片，因此 PDF 中的文字不可搜索或复制；复杂排版仍可能变化。</p>
       <div class="progress" id="progress" hidden><span id="bar"></span></div>
       <div class="status" id="status" aria-live="polite"></div>
       <div class="preview" id="preview"></div>

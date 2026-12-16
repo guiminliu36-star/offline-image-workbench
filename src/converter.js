@@ -4,6 +4,7 @@ import { Document, ImageRun, Packer, Paragraph, TextRun, AlignmentType, SectionT
 import JSZip from "jszip";
 import { createWorker } from "tesseract.js";
 import { jsPDF } from "jspdf";
+import html2canvas from "html2canvas";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.min.mjs", import.meta.url).href;
 
@@ -55,9 +56,18 @@ function fileBaseName(name) {
   return name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "_") || "converted";
 }
 
-function canvasToBlob(canvas, type, quality) {
+async function canvasToBlob(canvas, type, quality) {
+  if (!canvas.width || !canvas.height) throw new Error("图片画布为空");
+  if (typeof canvas.convertToBlob === "function") {
+    try {
+      return await canvas.convertToBlob({ type, quality });
+    } catch (error) {
+      if (typeof canvas.toBlob !== "function") throw error;
+    }
+  }
+  if (typeof canvas.toBlob !== "function") throw new Error("当前浏览器不支持图片编码");
   return new Promise((resolve, reject) => canvas.toBlob(
-    blob => blob ? resolve(blob) : reject(new Error("浏览器无法编码此图片")),
+    blob => blob ? resolve(blob) : reject(new Error(`浏览器无法编码 ${canvas.width} × ${canvas.height} 图片`)),
     type,
     quality
   ));
@@ -74,35 +84,72 @@ async function loadPdf(file) {
   return { pdf: await loadingTask.promise, destroy: () => loadingTask.destroy() };
 }
 
-async function renderPage(pdf, pageNumber, scale) {
+async function renderPage(pdf, pageNumber, scale, maxPixels = 16_000_000) {
   const page = await pdf.getPage(pageNumber);
-  const viewport = page.getViewport({ scale });
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(viewport.width);
-  canvas.height = Math.ceil(viewport.height);
-  const context = canvas.getContext("2d", { alpha: false });
-  if (!context) throw new Error("浏览器无法创建画布");
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({ canvasContext: context, viewport, canvas }).promise;
-  return { canvas, page, viewport };
+  try {
+    const base = page.getViewport({ scale: 1 });
+    const effectiveScale = Math.min(scale, Math.sqrt(maxPixels / (base.width * base.height)), 4096 / Math.max(base.width, base.height));
+    const viewport = page.getViewport({ scale: Math.max(0.01, effectiveScale) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("浏览器无法创建画布");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: context, viewport, canvas }).promise;
+    return { canvas, page, viewport };
+  } catch (error) {
+    page.cleanup();
+    throw error;
+  }
+}
+
+async function encodePdfPage(pdf, pageNumber, scale, type, quality) {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let rendered;
+    try {
+      rendered = await renderPage(pdf, pageNumber, scale * (0.7 ** attempt));
+      try {
+        const blob = await canvasToBlob(rendered.canvas, type, quality);
+        return { blob, extension: type === "image/jpeg" ? "jpg" : "png", reduced: attempt > 0 };
+      } catch (error) {
+        lastError = error;
+        if (type !== "image/png") throw error;
+        const blob = await canvasToBlob(rendered.canvas, "image/jpeg", quality);
+        return { blob, extension: "jpg", reduced: attempt > 0, formatFallback: true };
+      }
+    } catch (error) {
+      lastError = error;
+    } finally {
+      if (rendered) {
+        rendered.page.cleanup();
+        rendered.canvas.width = 0;
+        rendered.canvas.height = 0;
+      }
+    }
+  }
+  throw new Error(`第 ${pageNumber} 页无法生成图片：${lastError?.message || "请尝试降低分辨率或改用 JPEG"}`);
 }
 
 async function pdfToImages(file) {
   const { pdf, destroy } = await loadPdf(file);
   const type = $("imageFormat").value;
-  const extension = type === "image/jpeg" ? "jpg" : "png";
   const quality = Number($("imageQuality").value);
   const scale = Number($("pdfQuality").value);
   const zip = new JSZip();
+  let reducedPages = 0;
+  let fallbackPages = 0;
   $("preview").replaceChildren();
 
   try {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       setStatus(`正在渲染第 ${pageNumber}/${pdf.numPages} 页…`);
-      const { canvas, page } = await renderPage(pdf, pageNumber, scale);
-      const blob = await canvasToBlob(canvas, type, quality);
+      const { blob, extension, reduced, formatFallback } = await encodePdfPage(pdf, pageNumber, scale, type, quality);
       zip.file(`${fileBaseName(file.name)}-${String(pageNumber).padStart(3, "0")}.${extension}`, blob);
+      if (reduced) reducedPages++;
+      if (formatFallback) fallbackPages++;
       if (pageNumber <= 6) {
         const image = document.createElement("img");
         image.alt = `第 ${pageNumber} 页预览`;
@@ -110,14 +157,15 @@ async function pdfToImages(file) {
         state.previewUrls.push(image.src);
         $("preview").append(image);
       }
-      page.cleanup();
-      canvas.width = 0;
-      canvas.height = 0;
       progress(pageNumber, pdf.numPages);
     }
     const archive = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 4 } });
     download(archive, `${fileBaseName(file.name)}-images.zip`);
-    setStatus(`完成：${pdf.numPages} 页，ZIP ${fmtBytes(archive.size)}。`);
+    const notes = [
+      reducedPages ? `${reducedPages} 页已自动降低分辨率` : "",
+      fallbackPages ? `${fallbackPages} 页已回退为 JPEG` : ""
+    ].filter(Boolean);
+    setStatus(`完成：${pdf.numPages} 页，ZIP ${fmtBytes(archive.size)}。${notes.length ? ` ${notes.join("；")}。` : ""}`);
   } finally {
     await destroy();
   }
@@ -139,6 +187,14 @@ function groupPdfText(items) {
     .sort((a, b) => b.y - a.y)
     .map(line => line.parts.sort((a, b) => a.x - b.x).map(part => part.text).join(" ").trim())
     .filter(Boolean);
+}
+
+function needsOcr(lines) {
+  const text = lines.join("\n").trim();
+  if (text.replace(/\s/g, "").length < 20) return true;
+  const hasCjk = /[\u3400-\u9fff]/u.test(text);
+  const mojibakeMarks = (text.match(/[¤ø§ÃÂÐþ]|(?:[A-Za-z0-9][~^][A-Za-z0-9])/g) || []).length;
+  return !hasCjk && mojibakeMarks >= 3 && mojibakeMarks / text.length > 0.015;
 }
 
 async function extractPageText(page) {
@@ -164,6 +220,18 @@ async function createOcrWorker() {
   return createWorker("chi_sim+eng", 1, options);
 }
 
+async function recognizePage(pdf, pageNumber, worker) {
+  const { canvas, page } = await renderPage(pdf, pageNumber, 2);
+  try {
+    const result = await worker.recognize(canvas);
+    return result.data.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  } finally {
+    page.cleanup();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 async function pdfToDocx(file) {
   const { pdf, destroy } = await loadPdf(file);
   const visual = $("wordMode").value === "visual";
@@ -175,7 +243,6 @@ async function pdfToDocx(file) {
   let ocrPages = 0;
 
   try {
-    if (doOcr) ocrWorker = await createOcrWorker();
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       setStatus(`正在处理 PDF 第 ${pageNumber}/${pdf.numPages} 页…`);
       if (visual) {
@@ -204,18 +271,15 @@ async function pdfToDocx(file) {
       } else {
         const page = await pdf.getPage(pageNumber);
         let lines = await extractPageText(page);
-        const hasUsableText = lines.join("").replace(/\s/g, "").length >= 20;
+        const hasUsableText = !needsOcr(lines);
         if (hasUsableText) extractedPages++;
-        if (!hasUsableText && ocrWorker) {
-          const { canvas } = await renderPage(pdf, pageNumber, 2);
-          const result = await ocrWorker.recognize(canvas);
-          const recognized = result.data.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-          if (recognized.length) {
+        if (!hasUsableText && doOcr) {
+          if (!ocrWorker) ocrWorker = await createOcrWorker();
+          const recognized = await recognizePage(pdf, pageNumber, ocrWorker);
+          if (recognized.join("").replace(/\s/g, "").length >= 4) {
             lines = recognized;
             ocrPages++;
           }
-          canvas.width = 0;
-          canvas.height = 0;
         }
         page.cleanup();
         for (const [lineIndex, line] of lines.entries()) {
@@ -250,37 +314,64 @@ async function pdfToDocx(file) {
   download(blob, `${fileBaseName(file.name)}${visual ? "-visual" : "-editable"}.docx`);
   setStatus(visual
     ? `完成：${pdf.numPages} 页已嵌入 Word 图片，版面外观保留。页面文字不可直接编辑。`
-    : `完成：${pdf.numPages} 页；${extractedPages} 页提取到文字，${ocrPages} 页由 OCR 识别。请校对 OCR 结果。`);
+    : `完成：${pdf.numPages} 页；${extractedPages} 页提取到可编辑文字，${ocrPages} 页由 OCR 识别。${ocrPages ? "请校对 OCR 结果。" : ""}`);
 }
 
 async function docxToPdf(file) {
   const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
   if (!result.value.trim()) throw new Error("文档中没有可转换的内容");
-  const container = document.createElement("article");
-  container.className = "docx-render";
-  container.innerHTML = result.value;
-  container.style.cssText = "position:fixed;left:0;top:0;width:794px;min-height:1122px;padding:52px 60px;background:#fff;color:#111;z-index:-1;font:16px/1.55 Arial,'Microsoft YaHei',sans-serif;overflow-wrap:anywhere";
+  const source = document.createElement("article");
+  source.className = "docx-render";
+  source.innerHTML = result.value;
   const style = document.createElement("style");
-  style.textContent = ".docx-render h1,.docx-render h2,.docx-render h3{line-height:1.25}.docx-render table{border-collapse:collapse;width:100%;margin:12px 0}.docx-render td,.docx-render th{border:1px solid #888;padding:5px}.docx-render img{max-width:100%;height:auto}.docx-render p{margin:0 0 10px}";
+  style.textContent = ".docx-source,.docx-page{box-sizing:border-box;width:794px;background:#fff;color:#111;font:16px/1.55 Arial,'Microsoft YaHei',sans-serif;overflow-wrap:anywhere}.docx-source{position:fixed;left:-100000px;top:0}.docx-page{height:1122px;padding:52px 60px;overflow:hidden}.docx-page h1,.docx-page h2,.docx-page h3{line-height:1.25}.docx-page table{border-collapse:collapse;width:100%;margin:12px 0}.docx-page td,.docx-page th{border:1px solid #888;padding:5px}.docx-page img{max-width:100%;height:auto}.docx-page p{margin:0 0 10px}";
   document.head.append(style);
-  document.body.append(container);
+  source.classList.add("docx-source");
+  document.body.append(source);
+  const pages = [];
   try {
-    setStatus("正在排版并生成 PDF…");
+    const makePage = () => {
+      const page = document.createElement("section");
+      page.className = "docx-page";
+      document.body.append(page);
+      pages.push(page);
+      return page;
+    };
+    let page = makePage();
+    const nodes = [...source.childNodes].filter(node => node.nodeType === Node.ELEMENT_NODE || node.textContent.trim());
+    for (const node of nodes) {
+      const clone = node.cloneNode(true);
+      page.append(clone);
+      if (page.scrollHeight > page.clientHeight && page.childNodes.length > 1) {
+        clone.remove();
+        page = makePage();
+        page.append(clone);
+      }
+    }
     const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4", compress: true });
-    await pdf.html(container, {
-      x: 0,
-      y: 0,
-      width: 595.28,
-      windowWidth: 794,
-      autoPaging: "text",
-      html2canvas: { scale: 1.5, useCORS: false, logging: false }
-    });
+    for (let index = 0; index < pages.length; index++) {
+      setStatus(`正在生成 PDF 第 ${index + 1}/${pages.length} 页…`);
+      progress(index + 1, pages.length);
+      const canvas = await html2canvas(pages[index], {
+        scale: 1.5,
+        backgroundColor: "#ffffff",
+        useCORS: false,
+        logging: false,
+        width: 794,
+        height: 1122
+      });
+      if (index > 0) pdf.addPage();
+      pdf.addImage(canvas, "JPEG", 0, 0, 595.28, 841.89, undefined, "FAST", 0);
+      canvas.width = 0;
+      canvas.height = 0;
+    }
     const blob = pdf.output("blob");
     download(blob, `${fileBaseName(file.name)}.pdf`);
     const warnings = result.messages.length ? `\n提示：有 ${result.messages.length} 处 Word 样式未能完全保留。` : "";
-    setStatus(`完成：PDF ${fmtBytes(blob.size)}。${warnings}`);
+    setStatus(`完成：${pages.length} 页，PDF ${fmtBytes(blob.size)}。中文使用页面图像渲染以确保显示正确；${warnings}`);
   } finally {
-    container.remove();
+    source.remove();
+    pages.forEach(page => page.remove());
     style.remove();
   }
 }
