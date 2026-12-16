@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>文档转换 · 像素工坊</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--line:#25314a;--muted:#91a0b9;--text:#eef3ff;--cyan:#6ee7d2}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d2b4a 0,transparent 58%),var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}.shell{max-width:980px;margin:auto;padding:28px 20px 60px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px}.brand{font-weight:750}.top a{color:var(--cyan);text-decoration:none}.hero{text-align:center;margin:20px auto 28px}.hero h1{font-size:clamp(30px,5vw,46px);margin:7px}.hero p{color:#a7b4cb}.panel{background:linear-gradient(155deg,rgba(20,29,49,.97),rgba(15,22,39,.97));border:1px solid var(--line);border-radius:16px;padding:22px;margin:14px 0}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{border:1px solid var(--line);background:#10182a;color:#cbd6e7;border-radius:9px;padding:9px 13px;cursor:pointer}.tab.active{background:#d7fff5;color:#09221e;border-color:transparent;font-weight:700}.upload{border:1px dashed #51617d;border-radius:13px;padding:28px 16px;text-align:center;margin-top:16px}.upload input{max-width:100%;margin-top:12px}.options{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:15px 0;color:#bdc9dc}.options label{display:flex;align-items:center;gap:7px}.options select{background:#0d1424;color:var(--text);border:1px solid #2c3850;border-radius:8px;padding:8px}.btn{background:linear-gradient(100deg,#74e9cf,#9dffd8);border:0;border-radius:9px;padding:10px 15px;color:#08231e;font-weight:750;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}.note{font-size:12px;color:#94a3bb}.status{margin-top:14px;color:#aab8cf;white-space:pre-wrap}.error{color:#ff9da7}.preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:15px}.preview img{width:100%;border-radius:8px;background:#0b1020}.progress{height:4px;background:#202b41;margin-top:14px;border-radius:4px;overflow:hidden}.progress span{display:block;height:100%;width:0;background:var(--cyan)}[hidden]{display:none!important}@media(max-width:550px){.shell{padding:18px 12px}.panel{padding:16px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><div class="brand">◈ 像素工坊 · 文档转换</div><a href="./">返回图片工作台</a></header>
+    <section class="hero"><div style="color:#6ee7d2;font-size:12px;letter-spacing:.14em">LOCAL · OFFLINE READY</div><h1>文档与 PDF 转换</h1><p>所有文件在本机处理；中文/英文 OCR 引擎和模型包含在离线应用内。</p></section>
+    <section class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-mode="pdf-image" role="tab">PDF → 图片</button>
+        <button class="tab" data-mode="pdf-docx" role="tab">PDF → Word</button>
+        <button class="tab" data-mode="docx-pdf" role="tab">Word → PDF</button>
+      </div>
+      <div class="upload"><strong id="inputLabel">选择 PDF 文件</strong><br><span class="note" id="inputNote">可将每页导出为图片，或打包成 ZIP</span><br><input id="file" type="file" accept="application/pdf"></div>
+      <div class="options" id="options">
+        <label id="formatOption">图片格式 <select id="imageFormat"><option value="image/png">PNG · 无损</option><option value="image/jpeg">JPEG · 较小</option></select></label>
+        <label id="qualityOption" hidden>JPEG 质量 <select id="imageQuality"><option value=".9">高</option><option value=".75">标准</option></select></label>
+        <label id="wordModeOption" hidden>Word 模式 <select id="wordMode"><option value="visual">页面保真（图片嵌页）</option><option value="editable">可编辑文字（OCR/提取）</option></select></label>
+        <label id="ocrOption" hidden><input id="useOcr" type="checkbox" checked>无可提取文字时运行离线中英 OCR</label>
+        <label id="pdfQualityOption" hidden>PDF 图片分辨率 <select id="pdfQuality"><option value="2">标准</option><option value="2.5">较高（文件更大）</option></select></label>
+        <button id="convert" class="btn" disabled>开始转换</button>
+      </div>
+      <p class="note">页面保真模式将 PDF 每页以清晰图片嵌入 Word，外观保留但页面内文字不可直接编辑。可编辑模式提取 PDF 文本；扫描页会用本地 OCR 尝试识别。Word→PDF 会尽量保留文字、段落及常见表格格式，复杂排版可能变化。</p>
+      <div class="progress" id="progress" hidden><span id="bar"></span></div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="preview" id="preview"></div>
+    </section>
+    <p class="note" style="text-align:center">首次在线打开后，页面、转换引擎和 OCR 模型会缓存到浏览器；之后可离线转换。大文件/高分辨率扫描页会占用较多内存。</p>
+  </main>
+  <script type="module" src="./assets/converter.js"></script>
+</body>
+</html>
