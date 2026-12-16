@@ -1,4 +1,4 @@
-const CACHE = "pixel-workshop-v5";
+const CACHE = "pixel-workshop-v6";
 const APP_SHELL = [
   "./",
   "./index.html",

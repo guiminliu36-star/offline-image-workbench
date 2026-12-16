@@ -22,7 +22,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.min.mjs", import.met
 
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll(".tab")];
-const state = { mode: "pdf-image", file: null, busy: false, previewUrls: [] };
+const state = { mode: "pdf-image", file: null, busy: false, previewUrls: [], downloadUrl: null };
 const fmtBytes = bytes => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
 function updateMode() {
@@ -47,6 +47,8 @@ function setStatus(message, isError = false) {
 function clearPreviews() {
   for (const url of state.previewUrls) URL.revokeObjectURL(url);
   state.previewUrls = [];
+  if (state.downloadUrl) URL.revokeObjectURL(state.downloadUrl);
+  state.downloadUrl = null;
   $("preview").replaceChildren();
 }
 
@@ -56,12 +58,15 @@ function progress(current, total) {
 }
 
 function download(blob, name) {
-  const url = URL.createObjectURL(blob);
+  if (state.downloadUrl) URL.revokeObjectURL(state.downloadUrl);
+  state.downloadUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.href = url;
+  link.href = state.downloadUrl;
   link.download = name;
+  link.className = "download-fallback";
+  link.textContent = "如果没有自动下载，点击这里保存文件";
+  $("preview").append(link);
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
 function fileBaseName(name) {
